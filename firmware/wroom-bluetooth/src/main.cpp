@@ -21,7 +21,7 @@ extern "C" {
 //   * its trimmed 12-byte memory-read reply is not usable by the library, so the setup that
 //     the library would do is done here: player-1 LED, then data reporting mode 0x3d.
 //   Any other data reporting mode made this unit stop responding after one acknowledgment.
-static const char* VERSION = "0.1.19-haptic";
+static const char* VERSION = "0.1.20-haptic";
 
 static btstack_packet_callback_registration_t discoveryHandler = {};
 static btstack_context_callback_registration_t diagnosticRequest = {};
@@ -138,11 +138,12 @@ static void sendControllerFrame(uint32_t now) {
 
 // ---- Haptics -------------------------------------------------------------------------------
 // The GH-Wii U002 has one on/off motor, driven by bit 0 of any Wii output report. Effects are
-// timed here (never by the S3), bounded, and cancelled when the Bluetooth input goes stale.
+// timed here (never by the S3), bounded (none longer than 600 ms), and cancelled when the Bluetooth input goes stale.
+// There is no strength control, so effect strength comes from duration: a pulse under about 150 ms is weak (owner, 2026-12-06).
 struct HapticSegment { bool on; uint16_t ms; };
-static const HapticSegment HAPTIC_SHORT[] = {{true, 80}};
-static const HapticSegment HAPTIC_DOUBLE[] = {{true, 80}, {false, 80}, {true, 80}};
-static const HapticSegment HAPTIC_LONG[] = {{true, 300}};
+static const HapticSegment HAPTIC_SHORT[] = {{true, 200}};
+static const HapticSegment HAPTIC_DOUBLE[] = {{true, 200}, {false, 120}, {true, 200}};
+static const HapticSegment HAPTIC_LONG[] = {{true, 600}};
 struct HapticPattern { const HapticSegment* segments; unsigned count; };
 static const HapticPattern HAPTIC_PATTERNS[] = {
     {nullptr, 0}, {HAPTIC_SHORT, 1}, {HAPTIC_DOUBLE, 3}, {HAPTIC_LONG, 1}};

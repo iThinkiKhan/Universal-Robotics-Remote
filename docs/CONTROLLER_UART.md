@@ -37,9 +37,9 @@ Example request, sequence 0x30, one short pulse:
 
     a5 5a 01 02 30 01 01 bd
 
-## Haptic behaviour (WROOM 0.1.19, S3 0.1.4)
+## Haptic behaviour (WROOM 0.1.20, S3 0.1.4)
 
-- Effects: 0 stop, 1 short (80 ms), 2 double (80 ms on, 80 ms off, 80 ms on), 3 long (300 ms). The WROOM times every effect; the longest is 300 ms.
+- Effects: 0 stop, 1 short (200 ms), 2 double (200 ms on, 120 ms off, 200 ms on), 3 long (600 ms). The WROOM times every effect; the longest is 600 ms. The motor is on/off only, so strength comes from duration: 80 ms pulses (the first values) were felt but weak, per the owner.
 - A request whose effect is not 0 to 3 is refused as invalid. A request while the Bluetooth input is not fresh is refused as unavailable. A new request replaces a running effect; stop cancels it.
 - A request with the same sequence number as the last one is a duplicate: the effect is not replayed and the earlier status is sent again.
 - If the Bluetooth input goes stale during an effect, the WROOM cancels it and turns the motor off.
