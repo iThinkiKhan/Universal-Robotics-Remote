@@ -193,6 +193,14 @@
       "group": "button_link",
       "state": "proposed",
       "evidence": "Owner-adopted 2026-11-11: an ESP32-WROOM-32U reads the buttons and sends their state over UART from its GPIO17 to this S3 pin; Moved from GPIO18 to GPIO7 on 2026-12-06 at the owner's instruction (first choice; the wire could not reach pin 18 on the bench S3). R-X took GPIO1 (sticks stay on ADC1) and R-3 took GPIO18 in exchange. GPIO44 (UART0 RX, shared with the USB bridge) was rejected as the console and flashing line"
+    },
+    {
+      "id": "button_link_tx",
+      "symbol": "buttonLinkTx",
+      "gpio": 14,
+      "group": "button_link",
+      "state": "proposed",
+      "evidence": "Owner choice 2026-12-06 for the haptic return leg: S3 GPIO14 (TX) to WROOM GPIO16 (UART2 RX). GPIO14 was unallocated, with no strap, USB, console, PSRAM, display, touch or microphone function. Carries haptic request frames (docs/CONTROLLER_UART.md). Not wired or initialized until the owner connects it; the bench firmware drives it as a UART output, so connect it after both boards are powered and disconnect it before powering either down"
     }
   ],
   "gamepad_enabled": false,
@@ -234,6 +242,7 @@
       39
     ],
     "uart_tx_gpio": 17,
+    "uart_rx_gpio": 16,
     "inputs": [
       {
         "signal": "R-UP",
@@ -326,7 +335,7 @@
       },
       {
         "gpio": 16,
-        "note": "UART2 RX, for an optional return link from the S3"
+        "note": "UART2 RX: the haptic return leg from S3 GPIO14 (button_link_tx), adopted 2026-12-06"
       }
     ]
   }

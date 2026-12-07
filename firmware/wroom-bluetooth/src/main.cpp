@@ -21,7 +21,7 @@ extern "C" {
 //   * its trimmed 12-byte memory-read reply is not usable by the library, so the setup that
 //     the library would do is done here: player-1 LED, then data reporting mode 0x3d.
 //   Any other data reporting mode made this unit stop responding after one acknowledgment.
-static const char* VERSION = "0.1.18-uart";
+static const char* VERSION = "0.1.19-haptic";
 
 static btstack_packet_callback_registration_t discoveryHandler = {};
 static btstack_context_callback_registration_t diagnosticRequest = {};
@@ -69,6 +69,7 @@ static uint32_t lastHeartbeat = 0;
 
 constexpr uart_port_t controllerPort = UART_NUM_2;
 constexpr int controllerTx = 17; // WROOM UART TX from hardware/signals.json
+constexpr int controllerRx = 16; // Haptic return leg from the S3 (button_link_tx)
 static bool controllerUartReady = false;
 static portMUX_TYPE controllerInputLock = portMUX_INITIALIZER_UNLOCKED;
 static ControllerLink::State controllerInput;
@@ -107,9 +108,17 @@ static void invalidateControllerInput() {
     portEXIT_CRITICAL(&controllerInputLock);
 }
 
+static uint8_t controllerTxSequence = 0; // One counter for every frame the WROOM sends.
+
+static bool controllerFresh(uint32_t now) {
+    portENTER_CRITICAL(&controllerInputLock);
+    const bool fresh = controllerInput.fresh && now - controllerInputAt <= ControllerLink::timeoutMs;
+    portEXIT_CRITICAL(&controllerInputLock);
+    return fresh;
+}
+
 static void sendControllerFrame(uint32_t now) {
     static uint32_t lastSent = 0;
-    static uint8_t sequence = 0;
     if (!controllerUartReady || now - lastSent < ControllerLink::intervalMs) return;
     lastSent = now;
 
@@ -122,9 +131,109 @@ static void sendControllerFrame(uint32_t now) {
     state.fresh = state.fresh && millis() - capturedAt <= ControllerLink::timeoutMs;
 
     uint8_t frame[ControllerLink::frameSize];
-    ControllerLink::encode(state, sequence++, frame);
+    ControllerLink::encode(state, controllerTxSequence++, frame);
     // A frame takes under 2 ms. The FIFO drains before the next 10 ms tick.
     uart_tx_chars(controllerPort, reinterpret_cast<const char*>(frame), sizeof(frame));
+}
+
+// ---- Haptics -------------------------------------------------------------------------------
+// The GH-Wii U002 has one on/off motor, driven by bit 0 of any Wii output report. Effects are
+// timed here (never by the S3), bounded, and cancelled when the Bluetooth input goes stale.
+struct HapticSegment { bool on; uint16_t ms; };
+static const HapticSegment HAPTIC_SHORT[] = {{true, 80}};
+static const HapticSegment HAPTIC_DOUBLE[] = {{true, 80}, {false, 80}, {true, 80}};
+static const HapticSegment HAPTIC_LONG[] = {{true, 300}};
+struct HapticPattern { const HapticSegment* segments; unsigned count; };
+static const HapticPattern HAPTIC_PATTERNS[] = {
+    {nullptr, 0}, {HAPTIC_SHORT, 1}, {HAPTIC_DOUBLE, 3}, {HAPTIC_LONG, 1}};
+static_assert(sizeof(HAPTIC_PATTERNS) / sizeof(HAPTIC_PATTERNS[0]) == ControllerLink::hapticEffectCount, "Haptic patterns");
+
+static ControllerLink::RequestReceiver hapticRequests;
+static btstack_context_callback_registration_t rumbleRequest = {};
+static std::atomic<bool> rumbleWanted{false};
+static std::atomic<bool> rumbleQueued{false};
+static uint8_t activeEffect = 0;
+static uint32_t effectStartMs = 0;
+static bool motorCommanded = false;
+static uint8_t lastRequestSequence = 0;
+static uint8_t lastRequestResult = 0;
+static uint32_t hapticAcceptedCount = 0, hapticRefusedCount = 0;
+
+// Runs on the Bluetooth thread: output report 0x10 carries only the rumble bit.
+static void sendRumble(void*) {
+    rumbleQueued.store(false);
+    auto* device = uni_hid_device_get_instance_for_address(cloneTarget);
+    if (!device) return;
+    const uint8_t report[] = {0xa2, 0x10, static_cast<uint8_t>(rumbleWanted.load() ? 1 : 0)};
+    uni_hid_device_send_intr_report(device, report, sizeof(report));
+}
+
+static void setMotor(bool on) {
+    if (on == motorCommanded) return;
+    motorCommanded = on;
+    rumbleWanted.store(on);
+    if (!rumbleQueued.exchange(true)) btstack_run_loop_execute_on_main_thread(&rumbleRequest);
+}
+
+static void sendHapticStatus(uint8_t requestSequence, uint8_t result) {
+    if (!controllerUartReady) return;
+    const uint8_t payload[2] = {requestSequence, result};
+    uint8_t frame[ControllerLink::maxFrame];
+    const size_t length = ControllerLink::encodeFrame(ControllerLink::typeHapticStatus, controllerTxSequence++, payload, sizeof(payload), frame);
+    uart_tx_chars(controllerPort, reinterpret_cast<const char*>(frame), length);
+}
+
+static uint8_t startHaptic(uint8_t effect, uint32_t now) {
+    if (effect >= ControllerLink::hapticEffectCount) return ControllerLink::hapticInvalid;
+    if (effect == ControllerLink::hapticStop) {
+        activeEffect = 0;
+        setMotor(false);
+        return ControllerLink::hapticAccepted;
+    }
+    if (!controllerFresh(now)) return ControllerLink::hapticUnavailable;
+    activeEffect = effect; // A new request replaces a running effect.
+    effectStartMs = now;
+    return ControllerLink::hapticAccepted;
+}
+
+static void pollHaptics(uint32_t now) {
+    if (!controllerUartReady) return;
+    uint8_t data[64];
+    const int bytes = uart_read_bytes(controllerPort, data, sizeof(data), 0);
+    for (int i = 0; i < bytes; ++i) {
+        ControllerLink::HapticRequest request;
+        bool duplicate = false;
+        if (!hapticRequests.feed(data[i], request, duplicate)) continue;
+        if (!duplicate) {
+            lastRequestSequence = request.sequence;
+            lastRequestResult = startHaptic(request.effect, now);
+            if (lastRequestResult == ControllerLink::hapticAccepted) ++hapticAcceptedCount; else ++hapticRefusedCount;
+            Serial.printf("HAPTIC request seq=%u effect=%u result=%u\n", request.sequence, request.effect, lastRequestResult);
+        }
+        sendHapticStatus(request.sequence, request.sequence == lastRequestSequence ? lastRequestResult : ControllerLink::hapticInvalid);
+    }
+
+    if (activeEffect && !controllerFresh(now)) {
+        activeEffect = 0; // Link loss cancels the effect.
+        Serial.println("HAPTIC cancelled input_stale=1");
+    }
+    bool on = false;
+    if (activeEffect) {
+        const HapticPattern& pattern = HAPTIC_PATTERNS[activeEffect];
+        const uint32_t elapsed = now - effectStartMs;
+        uint32_t end = 0;
+        bool finished = true;
+        for (unsigned i = 0; i < pattern.count; ++i) {
+            const uint32_t start = end;
+            end += pattern.segments[i].ms;
+            if (elapsed >= start && elapsed < end) {
+                on = pattern.segments[i].on;
+                finished = false;
+            }
+        }
+        if (finished) activeEffect = 0;
+    }
+    setMotor(on);
 }
 
 static void sendSetupStep(void*) {
@@ -385,8 +494,8 @@ void setup() {
         cloneProfileEnabled.store(true);
         Serial.println("WII_PROFILE_RESTORED target_scoped=1");
     }
-    controllerUartReady = ControllerLink::beginUart(controllerPort, controllerTx, UART_PIN_NO_CHANGE);
-    Serial.printf("CONTROLLER_UART tx=%d ready=%d baud=%d\n", controllerTx, controllerUartReady, ControllerLink::baud);
+    controllerUartReady = ControllerLink::beginUart(controllerPort, controllerTx, controllerRx);
+    Serial.printf("CONTROLLER_UART tx=%d rx=%d ready=%d baud=%d\n", controllerTx, controllerRx, controllerUartReady, ControllerLink::baud);
     BP32.setup(&libraryConnected, &libraryDisconnected);
     BP32.enableVirtualDevice(false);
     BP32.enableNewBluetoothConnections(true);
@@ -394,6 +503,7 @@ void setup() {
     inquiryModeRequest.callback = &selectInquiryMode;
     cloneProfileRequest.callback = &enableCloneProfile;
     setupRequest.callback = &sendSetupStep;
+    rumbleRequest.callback = &sendRumble;
     diagnosticQueued.store(true);
     btstack_run_loop_execute_on_main_thread(&diagnosticRequest);
     Serial.println("READY: ?=status d=BT l=LIAC g=GIAC s=rescan f=forget pairing keys w<address>=save Wii profile x=clear saved profile");
@@ -402,6 +512,7 @@ void setup() {
 void loop() {
     const uint32_t now = millis();
     sendControllerFrame(now);
+    pollHaptics(now);
     // Send the clone's setup steps, one at a time, on the Bluetooth thread.
     const uint32_t started = setupStartMs.load();
     const unsigned step = setupStep.load();
@@ -454,10 +565,12 @@ void loop() {
     }
     if (status) {
         lastHeartbeat = now;
-        Serial.printf("STATUS ms=%lu reports=%lu last_report_age_ms=%lu heap=%u\n",
+        Serial.printf("STATUS ms=%lu reports=%lu last_report_age_ms=%lu heap=%u haptic_ok=%lu haptic_refused=%lu haptic_dup=%lu link_rejected=%lu\n",
                       static_cast<unsigned long>(now), static_cast<unsigned long>(inputReports),
                       static_cast<unsigned long>(inputReports ? now - lastReportMs : 0),
-                      ESP.getFreeHeap());
+                      ESP.getFreeHeap(), static_cast<unsigned long>(hapticAcceptedCount),
+                      static_cast<unsigned long>(hapticRefusedCount), static_cast<unsigned long>(hapticRequests.duplicates),
+                      static_cast<unsigned long>(hapticRequests.rejected()));
     }
     delay(1);
 }

@@ -26,7 +26,8 @@ constexpr int rightY = 2; // proposed
 constexpr int leftClick = 21; // proposed
 constexpr int rightClick = 18; // proposed
 constexpr int buttonLinkRx = 7; // proposed
+constexpr int buttonLinkTx = 14; // proposed
 constexpr uint32_t displayHz = 10000000;
 constexpr bool gamepadEnabled = false;
-constexpr const char *registryHash = "92da30f7a43a";
+constexpr const char *registryHash = "22bc211f0f47";
 }

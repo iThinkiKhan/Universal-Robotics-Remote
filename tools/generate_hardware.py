@@ -221,10 +221,10 @@ def outputs(registry, harnesses, digest, sources=None):
     for s in registry["signals"]:
         doc.append(f"| {s['id']} | {s['gpio'] if s['gpio'] is not None else 'TBD'} | {s['group']} | {s['state']} |")
     doc += ["", "GPIO4 stays INPUT. Gamepad and button-link pins are never initialized in the bench profile.",
-            "GPIO14/38/48 remain unallocated; unallocated does not prove exposed or free. GPIO38 and 48 may carry an on-board RGB LED, so they are not used for wired inputs.",
+            "GPIO38/48 remain unallocated; unallocated does not prove exposed or free. GPIO38 and 48 may carry an on-board RGB LED, so they are not used for wired inputs.",
             "", "## Button processor: " + registry["wroom"]["board"] + f" ({registry['wroom']['state']})", "",
             "Proposed pins, movable for wiring convenience. " + registry["wroom"]["evidence"], "",
-            f"UART TX to the S3 `button_link_rx` (GPIO{next(s['gpio'] for s in registry['signals'] if s['id'] == 'button_link_rx')}): WROOM GPIO{registry['wroom']['uart_tx_gpio']}. Common ground required.", "",
+            f"UART TX to the S3 `button_link_rx` (GPIO{next(s['gpio'] for s in registry['signals'] if s['id'] == 'button_link_rx')}): WROOM GPIO{registry['wroom']['uart_tx_gpio']}. Common ground required. Haptic return leg: S3 `button_link_tx` (GPIO{next(s['gpio'] for s in registry['signals'] if s['id'] == 'button_link_tx')}) to WROOM GPIO{registry['wroom']['uart_rx_gpio']}.", "",
             "| WROOM GPIO | Signal | Connector | Note |", "| --- | --- | --- | --- |"]
     wroom_rows = [(e["gpio"], e["signal"], e["connector"], "input-only, no internal pull-up" if e["gpio"] in registry["wroom"]["input_only"] else "")
                   for e in registry["wroom"]["inputs"]]

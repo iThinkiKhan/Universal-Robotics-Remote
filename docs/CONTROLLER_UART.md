@@ -13,7 +13,7 @@ Architecture chosen by the project owner on 2026-12-06. Frame details and the re
 
 Use 3.3 V UART at 115200 baud, 8N1. The input leg in the hardware registry is WROOM GPIO17 TX to S3 GPIO7 RX (moved from GPIO18 on 2026-12-06 because the wire could not reach it; GPIO44 is the console line and must stay free) with common ground. Keep each board on its own USB supply during initial testing. Connect the signal after both boards are powered and disconnect it before powering either board down. Verify both header labels and ground before connecting. The screen, touch, microphone and programming consoles use their dedicated pins.
 
-For the return leg, WROOM GPIO16 is reserved as UART2 RX. Select and verify the S3 TX pin and add it to the hardware registry before wiring. The full assembly needs a reviewed off-state power path so a UART output cannot feed an unpowered board.
+The return leg (haptic requests) is S3 GPIO14 TX to WROOM GPIO16 (UART2 RX), the same 115200 8N1 settings, chosen by the project owner on 2026-12-06 and recorded in the hardware registry as `button_link_tx`. Connect it after both boards are powered and disconnect it before powering either down. The full assembly needs a reviewed off-state power path so a UART output cannot feed an unpowered board.
 
 ## UART frames
 
@@ -23,7 +23,7 @@ Each frame uses two sync bytes, A5 5A, followed by version, type, sequence, payl
 | --- | --- | --- |
 | 0x01 controller state | WROOM | One flags byte, uint32 button mask, then four int16 axes in LX, LY, RX, RY order. Payload length 13. Flag bit 0 means fresh Bluetooth input. All other flags are reserved. |
 | 0x02 haptic request | S3 | One effect ID. Proposed IDs are 0 stop, 1 short pulse, 2 double pulse and 3 long pulse. WROOM bounds every effect duration and deduplicates requests. |
-| 0x03 haptic status | WROOM | Request sequence and result. Proposed results are 0 accepted, 1 unavailable, 2 invalid. Acceptance acknowledges a request handled by the WROOM. Physical motor motion is a separate observation. |
+| 0x03 haptic status | WROOM | Two bytes: the request sequence it answers, then the result. Results are 0 accepted, 1 unavailable (no fresh Bluetooth input), 2 invalid effect. Acceptance acknowledges a request handled by the WROOM. Physical motor motion is a separate observation. |
 
 State updates at a proposed 100 Hz. Buttons are active high in the UART mask. Bits 0 to 16 in order are A, B, X, Y, D-pad Up/Right/Down/Left, L, ZL, R, ZR, L3, R3, Minus, Home, Plus. The normalized axes range from -1000 to +1000, centered at zero, with right and up positive. Power and SYNC are represented by controller connection behavior.
 
@@ -36,6 +36,15 @@ Example state frame, sequence 0x2A, A pressed, LX +1000, LY -1000:
 Example request, sequence 0x30, one short pulse:
 
     a5 5a 01 02 30 01 01 bd
+
+## Haptic behaviour (WROOM 0.1.19, S3 0.1.4)
+
+- Effects: 0 stop, 1 short (80 ms), 2 double (80 ms on, 80 ms off, 80 ms on), 3 long (300 ms). The WROOM times every effect; the longest is 300 ms.
+- A request whose effect is not 0 to 3 is refused as invalid. A request while the Bluetooth input is not fresh is refused as unavailable. A new request replaces a running effect; stop cancels it.
+- A request with the same sequence number as the last one is a duplicate: the effect is not replayed and the earlier status is sent again.
+- If the Bluetooth input goes stale during an effect, the WROOM cancels it and turns the motor off.
+- The motor is driven with Wii output report 0x10 (bit 0 is rumble). Status and request frames share each direction's sequence counter with the state frames.
+- Bench use on the S3: tap the INPUT page to cycle short, double and long, or send `haptic 0` to `haptic 3` on the console. The footer shows HAPTIC OK, N/A, BAD or NO REPLY. `controller` prints the counters.
 
 ## Haptic capabilities
 

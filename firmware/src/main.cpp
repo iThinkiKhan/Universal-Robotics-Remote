@@ -19,7 +19,7 @@ Microphone microphone;
 AxisObserver axis;
 MicSnapshot mic;
 #ifdef URR_CONTROLLER_LINK
-constexpr const char *version="0.1.3-controller-uart";
+constexpr const char *version="0.1.4-haptic";
 #else
 constexpr const char *version=URR_AXIS_OBSERVER ? "0.1.2-axis-bench" : "0.1.2-bench";
 #endif
@@ -169,6 +169,7 @@ void status() {
     axis.report(millis());
 #ifdef URR_CONTROLLER_LINK
     controller.report(millis());
+    controller.reportHaptic(millis());
 #endif
 }
 void selftest() {
@@ -215,7 +216,11 @@ void command(const char *s,bool usb) {
     else if(!strcmp(s,"axis stop")) { axis.stop();dirty=true; }
     else if(!strcmp(s,"axis status")) axis.report(millis());
 #ifdef URR_CONTROLLER_LINK
-    else if(!strcmp(s,"controller")) controller.report(millis());
+    else if(!strcmp(s,"controller")) { controller.report(millis());controller.reportHaptic(millis()); }
+    else if(!strncmp(s,"haptic ",7) && s[7]>='0' && s[7]<='3' && !s[8]) {
+        if(!controller.requestHaptic(s[7]-'0',millis())) Console.println("ERROR haptic request not sent");
+        else Console.printf("HAPTIC sent effect=%c\n",s[7]);
+    }
     else if(!strcmp(s,"controller clear")) {
         controller.clearSeen();
         lastPaint=0;
@@ -224,7 +229,7 @@ void command(const char *s,bool usb) {
 #endif
     else if(strlen(s)==6 && !strncmp(s,"page ",5) && s[5]>='0' && s[5]<='3') {
         page=s[5]-'0';calibrating=patternMode=false;dirty=true;
-    } else Console.println("Commands: status | selftest | mic | page 0..3 | raw on/off | test | capture | calibrate | cancel | axis start/stop/status");
+    } else Console.println("Commands: status | selftest | mic | page 0..3 | raw on/off | test | capture | calibrate | cancel | axis start/stop/status | controller | haptic 0..3");
 }
 struct Parser {
     char buffer[96]={};size_t used=0;bool overflow=false;
@@ -275,6 +280,9 @@ void pollTouch() {
             int selected=Layout::tab(lastPoint);
             if(selected>=0) { page=selected;patternMode=false;dirty=true; }
             else if(!display.capturing() && page==2 && Layout::inside(lastPoint,14,153,292,33)) startCalibration();
+#ifdef URR_CONTROLLER_LINK
+            else if(!display.capturing() && page==3 && Layout::inside(lastPoint,0,56,320,138)) { controller.cycleHaptic(millis());dirty=true; }
+#endif
         }
     }
     wasDown=s.down;
@@ -283,7 +291,7 @@ void setup() {
     Serial.begin(115200);Serial.setTxTimeoutMs(10);
     Serial0.setTxBufferSize(2048);Serial0.begin(115200,SERIAL_8N1,Board::uartRx,Board::uartTx);
 #ifdef URR_CONTROLLER_LINK
-    controller.begin(Board::buttonLinkRx);
+    controller.begin(Board::buttonLinkRx,Board::buttonLinkTx);
 #endif
     display.begin();touch.begin();
     if(!microphone.begin()) Console.println("ERROR microphone task creation failed");

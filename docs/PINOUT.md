@@ -2,7 +2,7 @@
 
 Generated from hardware/signals.json. Proposed pins are not connection instructions.
 
-Registry SHA-256: `92da30f7a43a6e31d525dcc9d6e3ec758e57a56c2d4f4323c534d80cdfd0105a`
+Registry SHA-256: `22bc211f0f4717b21d1f44379ed28c217c0ac50d3bd933b8fe06e21f822aff0e`
 
 | Signal | GPIO | Group | State |
 | --- | --- | --- | --- |
@@ -30,22 +30,23 @@ Registry SHA-256: `92da30f7a43a6e31d525dcc9d6e3ec758e57a56c2d4f4323c534d80cdfd01
 | L-3 | 21 | gamepad | proposed |
 | R-3 | 18 | gamepad | proposed |
 | button_link_rx | 7 | button_link | proposed |
+| button_link_tx | 14 | button_link | proposed |
 
 GPIO4 stays INPUT. Gamepad and button-link pins are never initialized in the bench profile.
-GPIO14/38/48 remain unallocated; unallocated does not prove exposed or free. GPIO38 and 48 may carry an on-board RGB LED, so they are not used for wired inputs.
+GPIO38/48 remain unallocated; unallocated does not prove exposed or free. GPIO38 and 48 may carry an on-board RGB LED, so they are not used for wired inputs.
 
 ## Button processor: ESP32-DevKitC V4 carrying an ESP32-WROOM-32U (owner-reported 2026-11-11) (proposed)
 
 Proposed pins, movable for wiring convenience. Owner adopted the button processor on 2026-11-11 and delegated the pin choice (movable for wiring convenience). Checked on 2026-11-11 against Espressif's DevKitC V4 header tables and the WROOM-32U datasheet v2.8 (hardware/devkitc-v4-header.json): all pins used are on the headers, none is a strapping pin (GPIO0, 2, 5, 12, 15), a flash pin (6 to 11) or a console pin (1, 3), and GPIO16 and 17 are free on this module. GPIO14 is left spare because a pulse at boot is community-reported (not confirmed by Espressif). GPIO16 is left spare as the UART2 receive pin for an optional return link. GPIO34, 35, 36 and 39 are input-only with no internal pull-up, so they carry buttons that the gamepad pulls up itself (about 3.0 V released, above the 0.75 x VDD = 2.5 V input-high level); if the button check (M4) shows a line floating when released, move it to a pin with an internal pull-up. Internal pull-ups stay off until then.
 
-UART TX to the S3 `button_link_rx` (GPIO7): WROOM GPIO17. Common ground required.
+UART TX to the S3 `button_link_rx` (GPIO7): WROOM GPIO17. Common ground required. Haptic return leg: S3 `button_link_tx` (GPIO14) to WROOM GPIO16.
 
 | WROOM GPIO | Signal | Connector | Note |
 | --- | --- | --- | --- |
 | 4 | K_POW | J2C | POWER key, held: its voltage is unmeasured and may be battery voltage (M8). Nothing is wired to this pin until M8 clears it. |
 | 13 | L-LEFT | J2D |  |
 | 14 | spare |  | pulses at boot; avoid for a wired line |
-| 16 | spare |  | UART2 RX, for an optional return link from the S3 |
+| 16 | spare |  | UART2 RX: the haptic return leg from S3 GPIO14 (button_link_tx), adopted 2026-12-06 |
 | 18 | H | J2C |  |
 | 19 | K-- | J2C |  |
 | 21 | K-+ | J2C |  |

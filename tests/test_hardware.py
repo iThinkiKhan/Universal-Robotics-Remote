@@ -70,7 +70,7 @@ class HardwareContract(unittest.TestCase):
             hardware.validate(self.registry, self.harnesses)
 
     def test_existing_wiring_cannot_silently_change(self):
-        next(s for s in self.registry["signals"] if s["id"] == "tft_sck")["gpio"] = 14
+        next(s for s in self.registry["signals"] if s["id"] == "tft_sck")["gpio"] = 38
         with self.assertRaisesRegex(ValueError, "assembly changed"):
             hardware.validate(self.registry, self.harnesses)
 
