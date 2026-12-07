@@ -157,7 +157,7 @@
     {
       "id": "R-X",
       "symbol": "rightX",
-      "gpio": 7,
+      "gpio": 1,
       "group": "gamepad",
       "state": "proposed",
       "evidence": "Owner-reported sweeps in measurements/electrical.csv; proposed mapping only, no installed harness or qualified protective interface"
@@ -181,7 +181,7 @@
     {
       "id": "R-3",
       "symbol": "rightClick",
-      "gpio": 1,
+      "gpio": 18,
       "group": "gamepad",
       "state": "proposed",
       "evidence": "Owner-reported released/pressed readings in measurements/electrical.csv. GPIO chosen on the owner's instruction (2026-11-11): free S3 pin, no strap, USB, console, PSRAM, display, touch or microphone function, and not 38 or 48 (the on-board RGB LED sits on one of them, depending on the board revision). Proposed, movable for wiring convenience; no protective interface decided"
@@ -189,10 +189,10 @@
     {
       "id": "button_link_rx",
       "symbol": "buttonLinkRx",
-      "gpio": 18,
+      "gpio": 7,
       "group": "button_link",
       "state": "proposed",
-      "evidence": "Owner-adopted 2026-11-11: an ESP32-WROOM-32U reads the buttons and sends their state over UART from its GPIO17 to this S3 pin; no link attached or initialized; packet format undecided"
+      "evidence": "Owner-adopted 2026-11-11: an ESP32-WROOM-32U reads the buttons and sends their state over UART from its GPIO17 to this S3 pin; Moved from GPIO18 to GPIO7 on 2026-12-06 at the owner's instruction (first choice; the wire could not reach pin 18 on the bench S3). R-X took GPIO1 (sticks stay on ADC1) and R-3 took GPIO18 in exchange. GPIO44 (UART0 RX, shared with the USB bridge) was rejected as the console and flashing line"
     }
   ],
   "gamepad_enabled": false,

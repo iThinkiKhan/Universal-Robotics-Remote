@@ -23,7 +23,10 @@ What this clone needs, none of which Bluepad32 does by itself:
 
 - **Limited inquiry (LIAC).** The gamepad answers inquiry only in this mode while in SYNC.
 - **Name and SDP queries skipped.** They time out, so the Wii decoder is selected by an
-  address-scoped profile (`w<address>`) instead of by remote identity.
+  address-scoped profile (`w<address>`) instead of by remote identity. Version 0.1.16
+  applies the same profile when this controller initiates an incoming HID connection
+  after waking. The peer address is stored locally in the WROOM so it can recognize
+  that incoming connection after restarting.
 - **The library's setup is replaced.** The clone answers the extension identity read with
   a 12-byte report trimmed to its real size; Bluepad32 rejects anything shorter than 22
   bytes. The firmware holds that reply back and does the setup itself: player-1 LED, then
@@ -83,10 +86,17 @@ against returned bit positions rather than assuming Nintendo labels. The applica
 initializes no gamepad GPIOs, secondary UART or Wi-Fi, and its only output to the gamepad
 is the player LED and data-mode requests above.
 
+After the first SYNC pairing, turn the gamepad off, then wake it with Power or a face
+button. During a controller-initiated reconnect, expect `WII_WAKE_CONNECTION_REQUEST`,
+`WII_PROFILE_APPLIED` with `source=incoming`, the same setup steps, and fresh `INPUT`
+reports. Repeat after restarting the WROOM to verify that its saved profile is restored.
+Use `l` and SYNC for first-time pairing or when restoring a lost pairing.
+
 Console commands: `?` status, `d` Bluetooth stack state, `l` limited inquiry (LIAC
 `0x9e8b00`), `g` general inquiry (GIAC `0x9e8b33`), `s` restart scanning, `f` forget
-pairing keys, `w<address>` arm the profile for one device until reset. Inquiry selection
-and the profile are temporary and reset with the board.
+pairing keys, `w<address>` save and arm the profile, and `x` clear the saved profile.
+Restart the WROOM after `x` to disarm the current peer or configure a different one.
+Inquiry selection resets with the WROOM.
 
 The gamepad often needs a power-cycle (unplug and replug, or battery out and in) between
 attempts: after a dropped link it can keep answering inquiries while refusing connections.
@@ -98,3 +108,11 @@ attempts: after a dropped link it can keep answering inquiries while refusing co
 - [Official core release](https://github.com/ricardoquesada/esp32-arduino-lib-builder/releases/tag/4.1.0)
 - [Espressif Bluetooth overview](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/bluetooth/)
 - [xwiimote Wii-family pairing observations](https://github.com/xwiimote/xwiimote/blob/master/doc/DEV_REMOTE)
+
+## Controller UART
+
+Version 0.1.17 sends normalized stick and button state on GPIO17 TX at 115200 baud,
+8N1, at a 10 ms interval. A stale Bluetooth report stream is sent as neutral with
+its freshness flag cleared. The USB serial console continues to log raw reports
+for diagnosis. See the [controller UART interface](../../docs/CONTROLLER_UART.md)
+and the S3 bench's Input page.

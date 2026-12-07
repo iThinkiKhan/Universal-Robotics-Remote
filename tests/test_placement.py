@@ -198,7 +198,7 @@ class Overlap(unittest.TestCase):
 
 class S3Placement(unittest.TestCase):
     def setUp(self):
-        self.poses = json.loads((ROOT / "cad/assembly/placement-poses.json").read_text(encoding="utf-8"))["r002"]
+        self.poses = json.loads((ROOT / "cad/assembly/placement-poses.json").read_text(encoding="utf-8"))["r003"]
         self.dk_board, self.s3_board, self.gp = placement.devkit(), placement.s3_board(), placement.gamepad_data()
 
     def test_eight_stick_wires_reach_the_s3(self):
@@ -233,12 +233,12 @@ class S3Placement(unittest.TestCase):
         pose = {"cx": 60.0, "cy": 30.0, "rot_deg": 0.0, "flip": False}
         link = next(w for w in placement.s3_lengths(pose, self.s3_board, self.poses["devkitc"], self.dk_board, self.gp) if w["connector"] == "UART")
         dk = next(p for p in self.dk_board["pins"] if p["gpio"] == 17)
-        s3 = next(p for p in self.s3_board["pins"] if p["gpio"] == 18)
+        s3 = next(p for p in self.s3_board["pins"] if p["gpio"] == 7)
         self.assertAlmostEqual(link["length_mm"], math.dist(placement.to_gamepad((dk["u"], dk["v"]), self.poses["devkitc"], self.dk_board),
                                                              placement.to_gamepad((s3["u"], s3["v"]), pose, self.s3_board)))
 
     def test_built_model_validation_agrees_with_the_pure_python_numbers(self):
-        report = json.loads((ROOT / "cad/assembly/placement-r002-validation.json").read_text(encoding="utf-8"))
+        report = json.loads((ROOT / "cad/assembly/placement-r003-validation.json").read_text(encoding="utf-8"))
         ls = placement.s3_lengths(self.poses["s3"], self.s3_board, self.poses["devkitc"], self.dk_board, self.gp)
         self.assertEqual(report["s3_pose"], self.poses["s3"])
         self.assertEqual(report["s3_wires"], len(ls))

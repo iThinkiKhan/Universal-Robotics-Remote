@@ -57,11 +57,11 @@
         "GPIO6",
         "GPIO21",
         "GND",
-        "GPIO7",
-        "GPIO2",
         "GPIO1",
-        "GND",
+        "GPIO2",
         "GPIO18",
+        "GND",
+        "GPIO7",
         "GND"
       ],
       "notes": "Header positions not recorded / PROPOSED pins, nothing wired"

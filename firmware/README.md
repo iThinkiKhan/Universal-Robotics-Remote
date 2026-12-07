@@ -32,3 +32,17 @@ Upload only after the backup check in docs/RECOVERY.md:
 ```
 
 `selftest` checks flash/PSRAM sizes, a 64 KiB PSRAM pattern, display ID, valid saved touch mapping, recent nonzero microphone data, I2S read errors, disabled gamepad policy, disarmed observer and coordinate rotation. Run it after `axis stop`; an armed observer intentionally fails the disarmed-baseline check. These do not establish gamepad electrical compatibility or physical edge-touch accuracy. A display capture is controller GRAM, not a camera photograph.
+
+## Controller UART bench
+
+Build the S3 with the `bench-controller-link` environment and the WROOM with its
+`wroom-bluetooth` environment. With both boards running on separate USB supplies,
+join ground and connect WROOM GPIO17 TX to S3 GPIO7 RX. Disconnect the signal
+before changing either board's power or firmware.
+
+The S3 opens on the Input page. The four stick bars are normalized to +/-1000.
+A filled button is currently pressed. An outlined button has been seen since the
+last reset or `controller clear`. The `controller` console command reports current
+and observed buttons, axes, frame counts and freshness. The existing screen, touch,
+microphone and diagnostic ports remain available under the other tabs. The
+[UART interface](../docs/CONTROLLER_UART.md) defines the state frames.

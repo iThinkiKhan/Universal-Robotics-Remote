@@ -1,4 +1,4 @@
-"""Reference model of the PROPOSED button link: WROOM-32U GPIO17 (UART TX) to S3 GPIO18 (UART RX).
+"""Reference model of the PROPOSED button link: WROOM-32U GPIO17 (UART TX) to S3 GPIO7 (UART RX).
 
 This is a virtual model for testing the idea before any hardware or firmware exists. Nothing here is flashed or wired, and the
 packet format is a proposal the project owner has not accepted. It carries inputs only: no actuator command can be expressed.

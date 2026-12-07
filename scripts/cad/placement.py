@@ -238,11 +238,11 @@ def s3_wires():
     return wires
 
 
-UART_LINK = {"wire_id": "LINK-TX", "connector": "UART", "signal": "button link", "dk_gpio": 17, "s3_gpio": 18}
+UART_LINK = {"wire_id": "LINK-TX", "connector": "UART", "signal": "button link", "dk_gpio": 17, "s3_gpio": 7}
 
 
 def s3_lengths(s3_pose, s3_brd, dk_pose, dk_brd, gp, wires=None):
-    """Straight XY length of the S3 stick wires plus the UART link (DevKitC GPIO17 to S3 GPIO18). Ground takes the nearest S3 GND pin."""
+    """Straight XY length of the S3 stick wires plus the UART link (DevKitC GPIO17 to S3 GPIO7). Ground takes the nearest S3 GND pin."""
     wires = wires or s3_wires()
     by_gpio = {p["gpio"]: p for p in s3_brd["pins"] if p["gpio"] is not None}
     grounds = [p for p in s3_brd["pins"] if p["name"] == "GND"]

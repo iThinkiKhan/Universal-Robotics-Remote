@@ -47,9 +47,9 @@
         "GND"
       ],
       "pinlabels": [
-        "GPIO7",
-        "GPIO2",
         "GPIO1",
+        "GPIO2",
+        "GPIO18",
         "GND"
       ],
       "notes": "Header positions not recorded / PROPOSED pins, nothing wired"

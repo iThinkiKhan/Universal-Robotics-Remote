@@ -1,5 +1,7 @@
 #include <Arduino.h>
+#include "../../include/ControllerUart.h"
 #include <Bluepad32.h>
+#include <Preferences.h>
 #include <atomic>
 #include <bt/uni_bt.h>
 #include <bt/uni_bt_allowlist.h>
@@ -10,7 +12,7 @@ extern "C" {
 #include <uni_hid_device.h>
 
 // Standalone Bluetooth input test for the GH-Wii U002 clone. Input logging only: no GPIO taps,
-// second UART, Wi-Fi or actuator path.
+// Wi-Fi or actuator path. The secondary UART sends decoded controller state.
 //
 // What this clone needs (observed on one unit, 2026-11-13; see README):
 //   * limited inquiry (LIAC) while the gamepad is in SYNC mode;
@@ -19,7 +21,7 @@ extern "C" {
 //   * its trimmed 12-byte memory-read reply is not usable by the library, so the setup that
 //     the library would do is done here: player-1 LED, then data reporting mode 0x3d.
 //   Any other data reporting mode made this unit stop responding after one acknowledgment.
-static const char* VERSION = "0.1.15";
+static const char* VERSION = "0.1.17-uart";
 
 static btstack_packet_callback_registration_t discoveryHandler = {};
 static btstack_context_callback_registration_t diagnosticRequest = {};
@@ -37,6 +39,10 @@ static bd_addr_t cloneTarget = {};
 static bd_addr_t pendingCloneTarget = {};
 static btstack_context_callback_registration_t cloneProfileRequest = {};
 static uni_error_t (*previousDiscovery)(bd_addr_t, const char*, uint16_t, uint8_t) = nullptr;
+static void (*previousDeviceConnected)(uni_hid_device_t*) = nullptr;
+static void (*previousDeviceDisconnected)(uni_hid_device_t*) = nullptr;
+static const char* PROFILE_NAMESPACE = "urr-wroom";
+static const char* PROFILE_KEY = "peer";
 
 static bool collectingTarget = false;
 static char targetText[18] = {};
@@ -60,6 +66,64 @@ static bool streamStaleReported = false;
 static uint16_t lastAxis[4] = {};
 static uint8_t lastButtons[3] = {};
 static uint32_t lastHeartbeat = 0;
+
+constexpr uart_port_t controllerPort = UART_NUM_2;
+constexpr int controllerTx = 17; // WROOM UART TX from hardware/signals.json
+static bool controllerUartReady = false;
+static portMUX_TYPE controllerInputLock = portMUX_INITIALIZER_UNLOCKED;
+static ControllerLink::State controllerInput;
+static uint32_t controllerInputAt = 0;
+
+static int16_t normalizeAxis(uint16_t raw) {
+    const int delta = int(raw) - 2047;
+    return constrain((delta * 1000) / (delta < 0 ? 895 : 897), -1000, 1000);
+}
+
+static void publishControllerInput(const uint16_t (&axes)[4], const uint8_t (&buttons)[3], uint32_t now) {
+    // Extension report bits are active low. The order is the ControllerLink mask order.
+    constexpr uint8_t byte[] = {1,1,1,1,1,0,0,1,0,1,0,1,2,2,0,0,0};
+    constexpr uint8_t mask[] = {0x10,0x40,0x08,0x20,1,0x80,0x40,2,0x20,0x80,2,4,2,1,0x10,8,4};
+    static_assert(sizeof(byte) == ControllerLink::buttonCount, "Controller button count");
+    static_assert(sizeof(byte) == sizeof(mask), "Controller mask count");
+    ControllerLink::State next;
+    next.fresh = true;
+    for (unsigned i = 0; i < ControllerLink::buttonCount; ++i)
+        if (!(buttons[byte[i]] & mask[i])) next.buttons |= uint32_t{1} << i;
+    next.axes[0] = normalizeAxis(axes[0]);
+    next.axes[1] = -normalizeAxis(axes[2]);
+    next.axes[2] = normalizeAxis(axes[1]);
+    next.axes[3] = -normalizeAxis(axes[3]);
+    portENTER_CRITICAL(&controllerInputLock);
+    controllerInput = next;
+    controllerInputAt = now;
+    portEXIT_CRITICAL(&controllerInputLock);
+}
+
+static void invalidateControllerInput() {
+    portENTER_CRITICAL(&controllerInputLock);
+    controllerInput.fresh = false;
+    portEXIT_CRITICAL(&controllerInputLock);
+}
+
+static void sendControllerFrame(uint32_t now) {
+    static uint32_t lastSent = 0;
+    static uint8_t sequence = 0;
+    if (!controllerUartReady || now - lastSent < ControllerLink::intervalMs) return;
+    lastSent = now;
+
+    ControllerLink::State state;
+    uint32_t capturedAt;
+    portENTER_CRITICAL(&controllerInputLock);
+    state = controllerInput;
+    capturedAt = controllerInputAt;
+    portEXIT_CRITICAL(&controllerInputLock);
+    state.fresh = state.fresh && millis() - capturedAt <= ControllerLink::timeoutMs;
+
+    uint8_t frame[ControllerLink::frameSize];
+    ControllerLink::encode(state, sequence++, frame);
+    // A frame takes under 2 ms. The FIFO drains before the next 10 ms tick.
+    uart_tx_chars(controllerPort, reinterpret_cast<const char*>(frame), sizeof(frame));
+}
 
 static void sendSetupStep(void*) {
     auto* device = uni_hid_device_get_instance_for_address(cloneTarget);
@@ -98,6 +162,7 @@ static void handleInputReport(const uint8_t* report) {
     streamStaleReported = false;
     uint16_t axes[4] = {axis12(ext, 0), axis12(ext, 2), axis12(ext, 4), axis12(ext, 6)};  // LX RX LY RY
     const uint8_t buttons[3] = {ext[8], ext[9], ext[10]};
+    publishControllerInput(axes, buttons, now);
     const bool buttonsChanged = memcmp(buttons, lastButtons, sizeof(buttons)) != 0;
     bool axesMoved = false;
     for (unsigned i = 0; i < 4; ++i)
@@ -137,17 +202,11 @@ static void cloneReport(uni_hid_device_t* device, const uint8_t* report, uint16_
     }
 }
 
-static uni_error_t cloneDiscovery(bd_addr_t address, const char* name, uint16_t cod, uint8_t rssi) {
-    if (previousDiscovery) {
-        const auto result = previousDiscovery(address, name, cod, rssi);
-        if (result != UNI_ERROR_SUCCESS) return result;
-    }
-    if (!cloneProfileEnabled.load() || bd_addr_cmp(address, cloneTarget) != 0)
-        return UNI_ERROR_SUCCESS;
-    if (uni_hid_device_get_instance_for_address(address)) return UNI_ERROR_SUCCESS;
-    auto* device = uni_hid_device_create(address);
-    if (!device) return UNI_ERROR_NO_SLOTS;
-    uni_hid_device_set_cod(device, cod);
+static bool isCloneTarget(const uint8_t* address) {
+    return cloneProfileEnabled.load() && bd_addr_cmp(address, cloneTarget) == 0;
+}
+
+static void applyCloneProfile(uni_hid_device_t* device, const char* source) {
     uni_hid_device_set_name(device, "GH-Wii U002 compatibility test");
     // These select the decoder path; they are not identity values returned by the clone.
     uni_hid_device_set_vendor_id(device, 0x057e);
@@ -155,12 +214,62 @@ static uni_error_t cloneDiscovery(bd_addr_t address, const char* name, uint16_t 
     uni_hid_device_guess_controller_type_from_pid_vid(device);
     device->report_parser.parse_input_report = &cloneReport;
     device->sdp_query_type = SDP_QUERY_NOT_NEEDED;
+    // For incoming connections, on_device_connected runs after the HID interrupt
+    // channel opens, immediately before the Bluepad32 FSM would query the name.
     uni_bt_conn_set_state(&device->conn, UNI_BT_CONN_STATE_REMOTE_NAME_FETCHED);
     setupStartMs.store(0);
     setupStep.store(0);
     inputReports = 0;
-    Serial.println("WII_PROFILE_APPLIED assumed_vid=057e assumed_pid=0330 name_query=skip sdp=skip");
+    invalidateControllerInput();
+    Serial.printf("WII_PROFILE_APPLIED assumed_vid=057e assumed_pid=0330 name_query=skip sdp=skip source=%s\n", source);
+}
+
+static uni_error_t cloneDiscovery(bd_addr_t address, const char* name, uint16_t cod, uint8_t rssi) {
+    if (previousDiscovery) {
+        const auto result = previousDiscovery(address, name, cod, rssi);
+        if (result != UNI_ERROR_SUCCESS) return result;
+    }
+    if (!isCloneTarget(address) || uni_hid_device_get_instance_for_address(address))
+        return UNI_ERROR_SUCCESS;
+    auto* device = uni_hid_device_create(address);
+    if (!device) return UNI_ERROR_NO_SLOTS;
+    uni_hid_device_set_cod(device, cod);
+    applyCloneProfile(device, "discovery");
     return UNI_ERROR_SUCCESS;
+}
+
+static void cloneConnected(uni_hid_device_t* device) {
+    if (uni_hid_device_is_incoming(device) && isCloneTarget(device->conn.btaddr))
+        applyCloneProfile(device, "incoming");
+    if (previousDeviceConnected) previousDeviceConnected(device);
+}
+
+static void cloneDisconnected(uni_hid_device_t* device) {
+    if (isCloneTarget(device->conn.btaddr)) invalidateControllerInput();
+    if (previousDeviceDisconnected) previousDeviceDisconnected(device);
+}
+
+static bool loadCloneProfile() {
+    Preferences preferences;
+    return preferences.begin(PROFILE_NAMESPACE, false) &&
+           preferences.getBytesLength(PROFILE_KEY) == sizeof(cloneTarget) &&
+           preferences.getBytes(PROFILE_KEY, cloneTarget, sizeof(cloneTarget)) == sizeof(cloneTarget);
+}
+
+static bool saveCloneProfile() {
+    Preferences preferences;
+    return preferences.begin(PROFILE_NAMESPACE, false) &&
+           preferences.putBytes(PROFILE_KEY, pendingCloneTarget, sizeof(pendingCloneTarget)) == sizeof(pendingCloneTarget);
+}
+
+static void forgetSavedCloneProfile() {
+    Preferences preferences;
+    if (!preferences.begin(PROFILE_NAMESPACE, false) ||
+        (preferences.isKey(PROFILE_KEY) && !preferences.remove(PROFILE_KEY))) {
+        Serial.println("WII_PROFILE_STORAGE_ERROR");
+        return;
+    }
+    Serial.println("WII_PROFILE_SAVED_TARGET_CLEARED restart_to_disarm");
 }
 
 static void enableCloneProfile(void*) {
@@ -185,6 +294,7 @@ static void finishTargetCommand() {
         return;
     }
     for (unsigned i = 0; i < 6; ++i) pendingCloneTarget[i] = static_cast<uint8_t>(bytes[i]);
+    if (!saveCloneProfile()) Serial.println("WII_PROFILE_STORAGE_ERROR session_only=1");
     btstack_run_loop_execute_on_main_thread(&cloneProfileRequest);
 }
 
@@ -199,6 +309,12 @@ static void discoveryEvent(uint8_t type, uint16_t, uint8_t* packet, uint16_t) {
                           gap_event_inquiry_result_get_name_len(packet),
                           reinterpret_cast<const char*>(gap_event_inquiry_result_get_name(packet)));
             break;
+        case HCI_EVENT_CONNECTION_REQUEST: {
+            bd_addr_t address;
+            hci_event_connection_request_get_bd_addr(packet, address);
+            if (isCloneTarget(address)) Serial.println("WII_WAKE_CONNECTION_REQUEST");
+            break;
+        }
         case HCI_EVENT_CONNECTION_COMPLETE:
             Serial.printf("HCI_CONNECTION status=%u\n", hci_event_connection_complete_get_status(packet));
             break;
@@ -221,6 +337,10 @@ static void bluetoothDiagnostics(void*) {
         auto* platform = get_arduino_platform();
         previousDiscovery = platform->on_device_discovered;
         platform->on_device_discovered = &cloneDiscovery;
+        previousDeviceConnected = platform->on_device_connected;
+        platform->on_device_connected = &cloneConnected;
+        previousDeviceDisconnected = platform->on_device_disconnected;
+        platform->on_device_disconnected = &cloneDisconnected;
         discoveryHandler.callback = &discoveryEvent;
         hci_add_event_handler(&discoveryHandler);
         discoveryRegistered = true;
@@ -259,6 +379,12 @@ void setup() {
     Serial.begin(115200);
     Serial.printf("\nURR WROOM Bluetooth input diagnostic %s\n", VERSION);
     Serial.printf("Bluepad32=%s; input logging only\n", BP32.firmwareVersion());
+    if (loadCloneProfile()) {
+        cloneProfileEnabled.store(true);
+        Serial.println("WII_PROFILE_RESTORED target_scoped=1");
+    }
+    controllerUartReady = ControllerLink::beginUart(controllerPort, controllerTx, UART_PIN_NO_CHANGE);
+    Serial.printf("CONTROLLER_UART tx=%d ready=%d baud=%d\n", controllerTx, controllerUartReady, ControllerLink::baud);
     BP32.setup(&libraryConnected, &libraryDisconnected);
     BP32.enableVirtualDevice(false);
     BP32.enableNewBluetoothConnections(true);
@@ -268,11 +394,12 @@ void setup() {
     setupRequest.callback = &sendSetupStep;
     diagnosticQueued.store(true);
     btstack_run_loop_execute_on_main_thread(&diagnosticRequest);
-    Serial.println("READY: ?=status d=BT l=LIAC g=GIAC s=rescan f=forget w<address>=Wii profile");
+    Serial.println("READY: ?=status d=BT l=LIAC g=GIAC s=rescan f=forget pairing keys w<address>=save Wii profile x=clear saved profile");
 }
 
 void loop() {
     const uint32_t now = millis();
+    sendControllerFrame(now);
     // Send the clone's setup steps, one at a time, on the Bluetooth thread.
     const uint32_t started = setupStartMs.load();
     const unsigned step = setupStep.load();
@@ -305,6 +432,7 @@ void loop() {
             continue;
         }
         if (command == '?') status = true;
+        if (command == 'x') forgetSavedCloneProfile();
         if (command == 'd' && !diagnosticQueued.exchange(true))
             btstack_run_loop_execute_on_main_thread(&diagnosticRequest);
         if ((command == 'l' || command == 'g') && !inquiryModeQueued.exchange(true)) {

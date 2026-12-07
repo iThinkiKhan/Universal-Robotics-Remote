@@ -2,7 +2,7 @@
 
 Generated from hardware/signals.json. Proposed pins are not connection instructions.
 
-Registry SHA-256: `00b717d0bf03229471ff0018831e78b9eabca1b10f108171174f4f4946f82484`
+Registry SHA-256: `92da30f7a43a6e31d525dcc9d6e3ec758e57a56c2d4f4323c534d80cdfd0105a`
 
 | Signal | GPIO | Group | State |
 | --- | --- | --- | --- |
@@ -25,11 +25,11 @@ Registry SHA-256: `00b717d0bf03229471ff0018831e78b9eabca1b10f108171174f4f4946f82
 | uart_rx | 44 | console | installed |
 | L-X | 5 | gamepad | proposed |
 | L-Y | 6 | gamepad | proposed |
-| R-X | 7 | gamepad | proposed |
+| R-X | 1 | gamepad | proposed |
 | R-Y | 2 | gamepad | proposed |
 | L-3 | 21 | gamepad | proposed |
-| R-3 | 1 | gamepad | proposed |
-| button_link_rx | 18 | button_link | proposed |
+| R-3 | 18 | gamepad | proposed |
+| button_link_rx | 7 | button_link | proposed |
 
 GPIO4 stays INPUT. Gamepad and button-link pins are never initialized in the bench profile.
 GPIO14/38/48 remain unallocated; unallocated does not prove exposed or free. GPIO38 and 48 may carry an on-board RGB LED, so they are not used for wired inputs.
@@ -38,7 +38,7 @@ GPIO14/38/48 remain unallocated; unallocated does not prove exposed or free. GPI
 
 Proposed pins, movable for wiring convenience. Owner adopted the button processor on 2026-11-11 and delegated the pin choice (movable for wiring convenience). Checked on 2026-11-11 against Espressif's DevKitC V4 header tables and the WROOM-32U datasheet v2.8 (hardware/devkitc-v4-header.json): all pins used are on the headers, none is a strapping pin (GPIO0, 2, 5, 12, 15), a flash pin (6 to 11) or a console pin (1, 3), and GPIO16 and 17 are free on this module. GPIO14 is left spare because a pulse at boot is community-reported (not confirmed by Espressif). GPIO16 is left spare as the UART2 receive pin for an optional return link. GPIO34, 35, 36 and 39 are input-only with no internal pull-up, so they carry buttons that the gamepad pulls up itself (about 3.0 V released, above the 0.75 x VDD = 2.5 V input-high level); if the button check (M4) shows a line floating when released, move it to a pin with an internal pull-up. Internal pull-ups stay off until then.
 
-UART TX to the S3 `button_link_rx` (GPIO18): WROOM GPIO17. Common ground required.
+UART TX to the S3 `button_link_rx` (GPIO7): WROOM GPIO17. Common ground required.
 
 | WROOM GPIO | Signal | Connector | Note |
 | --- | --- | --- | --- |
@@ -80,9 +80,9 @@ Candidate numbering only. No power rail. Do not assemble until connector orienta
 
 | Candidate position | Signal | S3 GPIO |
 | --- | --- | --- |
-| 1 | R-X | 7 |
+| 1 | R-X | 1 |
 | 2 | R-Y | 2 |
-| 3 | R-3 | 1 |
+| 3 | R-3 | 18 |
 | 4 | GND | TBD / not a GPIO |
 
 ### J2F — Face buttons (proposed, goes to WROOM-32U)

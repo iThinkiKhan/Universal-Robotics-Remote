@@ -21,12 +21,12 @@ constexpr int uartTx = 43; // installed
 constexpr int uartRx = 44; // installed
 constexpr int leftX = 5; // proposed
 constexpr int leftY = 6; // proposed
-constexpr int rightX = 7; // proposed
+constexpr int rightX = 1; // proposed
 constexpr int rightY = 2; // proposed
 constexpr int leftClick = 21; // proposed
-constexpr int rightClick = 1; // proposed
-constexpr int buttonLinkRx = 18; // proposed
+constexpr int rightClick = 18; // proposed
+constexpr int buttonLinkRx = 7; // proposed
 constexpr uint32_t displayHz = 10000000;
 constexpr bool gamepadEnabled = false;
-constexpr const char *registryHash = "00b717d0bf03";
+constexpr const char *registryHash = "92da30f7a43a";
 }

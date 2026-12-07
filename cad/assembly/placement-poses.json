@@ -37,5 +37,35 @@
    }
   },
   "note": "Study result, not a decision. DevKitC keeps its r001 pose. The S3 pose is the one of least total straight XY wire length (8 stick wires and the DevKitC-to-S3 UART link) with the whole S3 (PCB and antenna) inside the gamepad's bounding rectangle (2 mm margin), rotations in 90 degree steps, 1 mm grid, and it is allowed to overlap the DevKitC in XY, i.e. the two sit on different layers. With the S3 and DevKitC in one layer no pose fits. Layers and heights are not assigned. Header order of the S3 is assumed (hardware/esp32-s3-header.json)."
+ },
+ "r003": {
+  "devkitc": {
+   "cx": 85.0,
+   "cy": 25.0,
+   "rot_deg": 90.0,
+   "flip": false
+  },
+  "s3": {
+   "cx": 66.0,
+   "cy": 21.0,
+   "rot_deg": 90.0,
+   "flip": true
+  },
+  "parked": {
+   "note": "Parked reference bodies: placed outside the gamepad outline only so their sizes can be compared. NOT a layout.",
+   "display": {
+    "x": 0.0,
+    "y": -65.0
+   },
+   "battery": {
+    "x": 95.0,
+    "y": -65.0
+   },
+   "mic": {
+    "cx": 110.0,
+    "cy": -20.0
+   }
+  },
+  "note": "Study result, not a decision. Same poses as r002, rebuilt after the owner moved the WROOM-to-S3 UART receive pin from S3 GPIO18 to GPIO7 on 2026-12-06 (R-X moved to GPIO1 and R-3 to GPIO18 in exchange). The S3 pose search was re-run with the new pin map and the r002 pose is still the one of least total straight XY wire length (304.6 mm). r002 remains as the record of the earlier pin map. Layers and heights are not assigned. Header order of the S3 is assumed (hardware/esp32-s3-header.json)."
  }
 }

@@ -9,12 +9,20 @@
 #include <esp_system.h>
 
 BenchConsole Console;
+#ifdef URR_CONTROLLER_LINK
+#include "ControllerPanel.h"
+ControllerPanel controller;
+#endif
 Display display;
 Touch touch;
 Microphone microphone;
 AxisObserver axis;
 MicSnapshot mic;
+#ifdef URR_CONTROLLER_LINK
+constexpr const char *version="0.1.3-controller-uart";
+#else
 constexpr const char *version=URR_AXIS_OBSERVER ? "0.1.2-axis-bench" : "0.1.2-bench";
+#endif
 constexpr uint16_t bg=0x0862,panelColor=0x10C4,muted=0x94B3,accent=0xFFE0,cyan=0x07FF;
 uint32_t readyAt=0,taps=0,paints=0,lastPaint=0,maxPaintUs=0,loopMaxUs=0;
 uint32_t touchEvents=0,lastTouchAt=0;
@@ -24,7 +32,11 @@ StripeCanvas canvas;
 uint32_t stripeHashes[10]={};
 bool stripeValid[10]={},painting=false;
 int paintBand=0;
+#ifdef URR_CONTROLLER_LINK
+int page=3,calStep=0;
+#else
 int page=0,calStep=0;
+#endif
 Calibration candidate;
 RawPoint calibrationRaw[3];
 constexpr RawPoint targets[]={{32,44},{288,44},{160,180},{160,112}};
@@ -37,7 +49,11 @@ void heading() {
     t.fillRect(0,0,4,194,accent);
     line(12,"UNIVERSAL",accent,2);line(34,"CONTROLLER / BENCH 01",muted);
     t.drawFastHLine(14,51,292,panelColor);
+#ifdef URR_CONTROLLER_LINK
+    const char *labels[]={"RIG","MIC","TOUCH","INPUT"};
+#else
     const char *labels[]={"RIG","MIC","TOUCH","PLAN"};
+#endif
     for(int i=0;i<4;++i) {
         t.fillRect(i*80,198,78,42,i==page ? accent : panelColor);
         t.setTextSize(1);t.setTextColor(i==page ? bg : ILI9341_WHITE);
@@ -48,6 +64,12 @@ void drawScene() {
     heading();
     auto &t=canvas;
     char text[64];
+#ifdef URR_CONTROLLER_LINK
+    if (page == 3) {
+        controller.draw(canvas);
+        return;
+    }
+#endif
     if(page==0) {
         line(61,"S3 / N16R8",ILI9341_WHITE,2);
         snprintf(text,sizeof(text),"DISPLAY  %s",display.identified?"ILI9341 VERIFIED":"ID UNCONFIRMED");line(88,text,cyan);
@@ -145,6 +167,9 @@ void status() {
     Console.printf("POLICY gamepad_enabled=%d radio_control=0 backlight_gpio=INPUT uart=43,44\n",Board::gamepadEnabled);
     reportMic();
     axis.report(millis());
+#ifdef URR_CONTROLLER_LINK
+    controller.report(millis());
+#endif
 }
 void selftest() {
     int passed=0,failed=0;
@@ -189,6 +214,14 @@ void command(const char *s,bool usb) {
     }
     else if(!strcmp(s,"axis stop")) { axis.stop();dirty=true; }
     else if(!strcmp(s,"axis status")) axis.report(millis());
+#ifdef URR_CONTROLLER_LINK
+    else if(!strcmp(s,"controller")) controller.report(millis());
+    else if(!strcmp(s,"controller clear")) {
+        controller.clearSeen();
+        lastPaint=0;
+        controller.report(millis());
+    }
+#endif
     else if(strlen(s)==6 && !strncmp(s,"page ",5) && s[5]>='0' && s[5]<='3') {
         page=s[5]-'0';calibrating=patternMode=false;dirty=true;
     } else Console.println("Commands: status | selftest | mic | page 0..3 | raw on/off | test | capture | calibrate | cancel | axis start/stop/status");
@@ -249,6 +282,9 @@ void pollTouch() {
 void setup() {
     Serial.begin(115200);Serial.setTxTimeoutMs(10);
     Serial0.setTxBufferSize(2048);Serial0.begin(115200,SERIAL_8N1,Board::uartRx,Board::uartTx);
+#ifdef URR_CONTROLLER_LINK
+    controller.begin(Board::buttonLinkRx);
+#endif
     display.begin();touch.begin();
     if(!microphone.begin()) Console.println("ERROR microphone task creation failed");
     while(dirty || painting) paint();
@@ -260,6 +296,9 @@ void loop() {
     axis.tick(millis());
     if(axisWasActive!=axis.state.active) dirty=true;
     microphone.snapshot(mic);
+#ifdef URR_CONTROLLER_LINK
+    if (controller.poll(millis()) && page==3) lastPaint=0;
+#endif
     // Defer console commands during binary transfer, while touch/UI remain live.
     if(!display.capturing()) { uartParser.poll(Serial0,false);if(!display.capturing()) usbParser.poll(Serial,true); }
     pollTouch();paint();display.captureTick();

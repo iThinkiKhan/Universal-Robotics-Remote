@@ -241,7 +241,7 @@
 <polygon fill="none" stroke="black" points="3908.5,-1272 3908.5,-1295 4123.5,-1295 4123.5,-1272 3908.5,-1272"/>
 <text text-anchor="start" x="4004" y="-1279.8" font-family="arial" font-size="14.00">R&#45;X</text>
 <polygon fill="none" stroke="black" points="4123.5,-1272 4123.5,-1295 4303.5,-1295 4303.5,-1272 4123.5,-1272"/>
-<text text-anchor="start" x="4192" y="-1279.8" font-family="arial" font-size="14.00">GPIO7</text>
+<text text-anchor="start" x="4192" y="-1279.8" font-family="arial" font-size="14.00">GPIO1</text>
 <polygon fill="none" stroke="black" points="3908.5,-1249 3908.5,-1272 4123.5,-1272 4123.5,-1249 3908.5,-1249"/>
 <text text-anchor="start" x="4004" y="-1256.8" font-family="arial" font-size="14.00">R&#45;Y</text>
 <polygon fill="none" stroke="black" points="4123.5,-1249 4123.5,-1272 4303.5,-1272 4303.5,-1249 4123.5,-1249"/>
@@ -249,7 +249,7 @@
 <polygon fill="none" stroke="black" points="3908.5,-1226 3908.5,-1249 4123.5,-1249 4123.5,-1226 3908.5,-1226"/>
 <text text-anchor="start" x="4005" y="-1233.8" font-family="arial" font-size="14.00">R&#45;3</text>
 <polygon fill="none" stroke="black" points="4123.5,-1226 4123.5,-1249 4303.5,-1249 4303.5,-1226 4123.5,-1226"/>
-<text text-anchor="start" x="4192" y="-1233.8" font-family="arial" font-size="14.00">GPIO1</text>
+<text text-anchor="start" x="4188" y="-1233.8" font-family="arial" font-size="14.00">GPIO18</text>
 <polygon fill="none" stroke="black" points="3908.5,-1203 3908.5,-1226 4123.5,-1226 4123.5,-1203 3908.5,-1203"/>
 <text text-anchor="start" x="3986.5" y="-1210.8" font-family="arial" font-size="14.00">J1R GND</text>
 <polygon fill="none" stroke="black" points="4123.5,-1203 4123.5,-1226 4303.5,-1226 4303.5,-1203 4123.5,-1203"/>
@@ -257,7 +257,7 @@
 <polygon fill="none" stroke="black" points="3908.5,-1180 3908.5,-1203 4123.5,-1203 4123.5,-1180 3908.5,-1180"/>
 <text text-anchor="start" x="3973.5" y="-1187.8" font-family="arial" font-size="14.00">button_link_rx</text>
 <polygon fill="none" stroke="black" points="4123.5,-1180 4123.5,-1203 4303.5,-1203 4303.5,-1180 4123.5,-1180"/>
-<text text-anchor="start" x="4188" y="-1187.8" font-family="arial" font-size="14.00">GPIO18</text>
+<text text-anchor="start" x="4192" y="-1187.8" font-family="arial" font-size="14.00">GPIO7</text>
 <polygon fill="none" stroke="black" points="3908.5,-1157 3908.5,-1180 4123.5,-1180 4123.5,-1157 3908.5,-1157"/>
 <text text-anchor="start" x="3983.5" y="-1164.8" font-family="arial" font-size="14.00">LINK GND</text>
 <polygon fill="none" stroke="black" points="4123.5,-1157 4123.5,-1180 4303.5,-1180 4303.5,-1157 4123.5,-1157"/>
@@ -415,7 +415,7 @@
 <text text-anchor="start" x="3388" y="-1311.8" font-family="arial" font-size="14.00"> </text>
 <text text-anchor="start" x="3358.5" y="-1292.8" font-family="arial" font-size="14.00">J1R:1:R&#45;X</text>
 <text text-anchor="start" x="3432.5" y="-1292.8" font-family="arial" font-size="14.00"> &#160;&#160;&#160;&#160;1:R&#45;X &#160;&#160;&#160;</text>
-<text text-anchor="start" x="3520.5" y="-1292.8" font-family="arial" font-size="14.00">S3:R&#45;X:GPIO7</text>
+<text text-anchor="start" x="3520.5" y="-1292.8" font-family="arial" font-size="14.00">S3:R&#45;X:GPIO1</text>
 <polygon fill="#000000" stroke="transparent" points="3353,-1285 3353,-1287 3625,-1287 3625,-1285 3353,-1285"/>
 <polygon fill="#ffffff" stroke="transparent" points="3353,-1283 3353,-1285 3625,-1285 3625,-1283 3353,-1283"/>
 <polygon fill="#000000" stroke="transparent" points="3353,-1281 3353,-1283 3625,-1283 3625,-1281 3353,-1281"/>
@@ -427,7 +427,7 @@
 <polygon fill="#000000" stroke="transparent" points="3353,-1256 3353,-1258 3625,-1258 3625,-1256 3353,-1256"/>
 <text text-anchor="start" x="3359.5" y="-1242.8" font-family="arial" font-size="14.00">J1R:3:R&#45;3</text>
 <text text-anchor="start" x="3433.5" y="-1242.8" font-family="arial" font-size="14.00"> &#160;&#160;&#160;&#160;3:R&#45;3 &#160;&#160;&#160;</text>
-<text text-anchor="start" x="3521.5" y="-1242.8" font-family="arial" font-size="14.00">S3:R&#45;3:GPIO1</text>
+<text text-anchor="start" x="3517.5" y="-1242.8" font-family="arial" font-size="14.00">S3:R&#45;3:GPIO18</text>
 <polygon fill="#000000" stroke="transparent" points="3353,-1235 3353,-1237 3625,-1237 3625,-1235 3353,-1235"/>
 <polygon fill="#ffffff" stroke="transparent" points="3353,-1233 3353,-1235 3625,-1235 3625,-1233 3353,-1233"/>
 <polygon fill="#000000" stroke="transparent" points="3353,-1231 3353,-1233 3625,-1233 3625,-1231 3353,-1231"/>
@@ -864,20 +864,20 @@
 <text text-anchor="start" x="3319.5" y="-733.8" font-family="arial" font-size="14.00">Button link (UART)</text>
 <polygon fill="none" stroke="black" points="3538,-726 3538,-749 3764,-749 3764,-726 3538,-726"/>
 <text text-anchor="start" x="3643.5" y="-733.8" font-family="arial" font-size="14.00">2x</text>
-<text text-anchor="start" x="3316.5" y="-712.8" font-family="arial" font-size="14.00"> </text>
-<text text-anchor="start" x="3231" y="-693.8" font-family="arial" font-size="14.00">DEVKITC:UART TX:GPIO17</text>
-<text text-anchor="start" x="3439.5" y="-693.8" font-family="arial" font-size="14.00"> &#160;&#160;&#160;&#160;1:button state &#160;&#160;&#160;</text>
-<text text-anchor="start" x="3588.5" y="-693.8" font-family="arial" font-size="14.00">S3:button_link_rx:GPIO18</text>
+<text text-anchor="start" x="3317.5" y="-712.8" font-family="arial" font-size="14.00"> </text>
+<text text-anchor="start" x="3232" y="-693.8" font-family="arial" font-size="14.00">DEVKITC:UART TX:GPIO17</text>
+<text text-anchor="start" x="3443" y="-693.8" font-family="arial" font-size="14.00"> &#160;&#160;&#160;&#160;1:button state &#160;&#160;&#160;</text>
+<text text-anchor="start" x="3595" y="-693.8" font-family="arial" font-size="14.00">S3:button_link_rx:GPIO7</text>
 <polygon fill="#000000" stroke="transparent" points="3214,-686 3214,-688 3764,-688 3764,-686 3214,-686"/>
 <polygon fill="#ffffff" stroke="transparent" points="3214,-684 3214,-686 3764,-686 3764,-684 3214,-684"/>
 <polygon fill="#000000" stroke="transparent" points="3214,-682 3214,-684 3764,-684 3764,-682 3214,-682"/>
-<text text-anchor="start" x="3237.5" y="-668.8" font-family="arial" font-size="14.00">DEVKITC:LINK GND:GND</text>
-<text text-anchor="start" x="3459.5" y="-668.8" font-family="arial" font-size="14.00"> &#160;&#160;&#160;&#160;2:GND &#160;&#160;&#160;</text>
-<text text-anchor="start" x="3608" y="-668.8" font-family="arial" font-size="14.00">S3:LINK GND:GND</text>
+<text text-anchor="start" x="3238.5" y="-668.8" font-family="arial" font-size="14.00">DEVKITC:LINK GND:GND</text>
+<text text-anchor="start" x="3463" y="-668.8" font-family="arial" font-size="14.00"> &#160;&#160;&#160;&#160;2:GND &#160;&#160;&#160;</text>
+<text text-anchor="start" x="3610.5" y="-668.8" font-family="arial" font-size="14.00">S3:LINK GND:GND</text>
 <polygon fill="#000000" stroke="transparent" points="3214,-661 3214,-663 3764,-663 3764,-661 3214,-661"/>
 <polygon fill="#ffffff" stroke="transparent" points="3214,-659 3214,-661 3764,-661 3764,-659 3214,-659"/>
 <polygon fill="#000000" stroke="transparent" points="3214,-657 3214,-659 3764,-659 3764,-657 3214,-657"/>
-<text text-anchor="start" x="3316.5" y="-643.8" font-family="arial" font-size="14.00"> </text>
+<text text-anchor="start" x="3317.5" y="-643.8" font-family="arial" font-size="14.00"> </text>
 <polygon fill="none" stroke="black" points="3214,-615 3214,-638 3764,-638 3764,-615 3214,-615"/>
 <text text-anchor="start" x="3218" y="-622.8" font-family="arial" font-size="14.00">PROPOSED / connector, packet format and direction undecided / not a registered harness</text>
 </g>
