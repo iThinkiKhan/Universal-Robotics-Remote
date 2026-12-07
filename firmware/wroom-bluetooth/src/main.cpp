@@ -21,7 +21,7 @@ extern "C" {
 //   * its trimmed 12-byte memory-read reply is not usable by the library, so the setup that
 //     the library would do is done here: player-1 LED, then data reporting mode 0x3d.
 //   Any other data reporting mode made this unit stop responding after one acknowledgment.
-static const char* VERSION = "0.1.17-uart";
+static const char* VERSION = "0.1.18-uart";
 
 static btstack_packet_callback_registration_t discoveryHandler = {};
 static btstack_context_callback_registration_t diagnosticRequest = {};
@@ -81,8 +81,10 @@ static int16_t normalizeAxis(uint16_t raw) {
 
 static void publishControllerInput(const uint16_t (&axes)[4], const uint8_t (&buttons)[3], uint32_t now) {
     // Extension report bits are active low. The order is the ControllerLink mask order.
-    constexpr uint8_t byte[] = {1,1,1,1,1,0,0,1,0,1,0,1,2,2,0,0,0};
-    constexpr uint8_t mask[] = {0x10,0x40,0x08,0x20,1,0x80,0x40,2,0x20,0x80,2,4,2,1,0x10,8,4};
+    // This GH-Wii U002 clone reports its front bumpers (L, R) in the bits the standard Wii U Pro
+    // format calls ZL and ZR and the reverse, so those two pairs are swapped here (owner report, 2026-12-06).
+    constexpr uint8_t byte[] = {1,1,1,1,1,0,0,1,1,0,1,0,2,2,0,0,0};
+    constexpr uint8_t mask[] = {0x10,0x40,0x08,0x20,1,0x80,0x40,2,0x80,0x20,4,2,2,1,0x10,8,4};
     static_assert(sizeof(byte) == ControllerLink::buttonCount, "Controller button count");
     static_assert(sizeof(byte) == sizeof(mask), "Controller mask count");
     ControllerLink::State next;
@@ -90,9 +92,9 @@ static void publishControllerInput(const uint16_t (&axes)[4], const uint8_t (&bu
     for (unsigned i = 0; i < ControllerLink::buttonCount; ++i)
         if (!(buttons[byte[i]] & mask[i])) next.buttons |= uint32_t{1} << i;
     next.axes[0] = normalizeAxis(axes[0]);
-    next.axes[1] = -normalizeAxis(axes[2]);
+    next.axes[1] = normalizeAxis(axes[2]);  // up positive (owner check 2026-12-06)
     next.axes[2] = normalizeAxis(axes[1]);
-    next.axes[3] = -normalizeAxis(axes[3]);
+    next.axes[3] = normalizeAxis(axes[3]);
     portENTER_CRITICAL(&controllerInputLock);
     controllerInput = next;
     controllerInputAt = now;
